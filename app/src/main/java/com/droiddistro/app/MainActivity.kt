@@ -14,6 +14,9 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.content.res.Configuration
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
@@ -30,14 +33,13 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-class MainActivity : Activity() {
-    private val lightTheme: Boolean get() = prefs.getString("theme", "dark") == "light"
-    private val bg: Int get() = if (lightTheme) Color.rgb(243, 247, 250) else Color.rgb(8, 12, 18)
-    private val panel: Int get() = if (lightTheme) Color.WHITE else Color.rgb(17, 24, 34)
-    private val panelAlt: Int get() = if (lightTheme) Color.rgb(231, 238, 244) else Color.rgb(22, 32, 44)
-    private val accent: Int get() = if (lightTheme) Color.rgb(0, 137, 92) else Color.rgb(111, 240, 174)
-    private val textMain: Int get() = if (lightTheme) Color.rgb(25, 39, 52) else Color.rgb(238, 244, 248)
-    private val textMuted: Int get() = if (lightTheme) Color.rgb(92, 108, 122) else Color.rgb(151, 166, 180)
+class MainActivity : ComponentActivity() {
+    private val lightTheme: Boolean
+        get() = when (prefs.getString("theme", "system")) {
+            "light" -> true
+            "dark" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
+        }
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     private var page = 0
@@ -66,6 +68,10 @@ class MainActivity : Activity() {
 
     @Deprecated("Use system back navigation")
     override fun onBackPressed() {
+        handleBackNavigation()
+    }
+
+    private fun handleBackNavigation() {
         page = when (page) {
             PAGE_TOOLS, PAGE_SETTINGS, PAGE_PACKAGES, PAGE_BOOT, PAGE_LOGS -> PAGE_DASHBOARD
             PAGE_DEVICE -> PAGE_WELCOME
@@ -101,48 +107,93 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val outer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo().apply { manager.getMemoryInfo(this) }
+        val storage = StatFs(Environment.getDataDirectory().path)
+        val totalStorage = storage.blockCountLong * storage.blockSizeLong
+        val freeStorage = storage.availableBlocksLong * storage.blockSizeLong
+        val systemTheme = prefs.getString("theme", "system") ?: "system"
+        val useDarkTheme = when (systemTheme) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
+        setContent {
+            DroidDistroTheme(darkTheme = useDarkTheme) {
+                DroidDistroScreen(
+                    page = page,
+                    configured = prefs.getBoolean("configured", false),
+                    pageTitle = translate(pageTitle()),
+                    profileName = profileName,
+                    distro = distro,
+                    desktop = desktop,
+                    displayMode = displayMode,
+                    installState = translate(if (prefs.getBoolean("installed", false) && !isCurrentEnvironmentInstalled()) "PROFILE CHANGED — REINSTALL" else installState),
+                    lastMessage = lastMessage,
+                    logText = logText,
+                    environmentInstalled = isCurrentEnvironmentInstalled(),
+                    totalRam = memory.totalMem,
+                    availableRam = memory.availMem,
+                    totalStorage = totalStorage,
+                    freeStorage = freeStorage,
+                    kernel = System.getProperty("os.version") ?: "Unknown",
+                    battery = batterySummary(),
+                    screen = "${resources.displayMetrics.widthPixels} × ${resources.displayMetrics.heightPixels} px",
+                    androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                    architecture = Build.SUPPORTED_ABIS.joinToString(", "),
+                    termuxInstalled = isPackageInstalled(PKG_TERMUX),
+                    x11Installed = isPackageInstalled(PKG_X11),
+                    runCommandGranted = checkSelfPermission(PERM_RUN_COMMAND) == PackageManager.PERMISSION_GRANTED,
+                    languageLabel = languageLabel(),
+                    themeLabel = themeLabel(),
+                    tr = ::translate,
+                    onNavigate = { destination -> page = destination; render() },
+                    onBack = { handleBackNavigation() },
+                    onStartSetup = { page = PAGE_DEVICE; render() },
+                    onOpenManager = { page = PAGE_DASHBOARD; render() },
+                    onInstall = { confirmInstall(reinstall = false) },
+                    onRepair = { confirmInstall(reinstall = true) },
+                    onStartLinux = { startLinux() },
+                    onStopLinux = { stopLinux() },
+                    onRemoveLinux = { confirmRemove() },
+                    onCheckTermux = { checkTermuxSetup() },
+                    onHealthCheck = { showTroubleshooter() },
+                    onOpenTermux = { openPackage(PKG_TERMUX) },
+                    onOpenX11 = { openPackage(PKG_X11) },
+                    onCopyTermuxConfig = {
+                        val command = "mkdir -p ~/.termux; grep -qxF 'allow-external-apps = true' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps = true' >> ~/.termux/termux.properties; termux-reload-settings"
+                        copyText("Termux setup command", command)
+                    },
+                    onShareDiagnostics = { shareText("DroidDistro diagnostics", diagnosticsText()) },
+                    onOpenRunCommandGuide = { openUrl(URL_RUN_COMMAND) },
+                    onOpenProotDocs = { openUrl(URL_PROOT) },
+                    onPackageAction = { action, names -> handlePackageUiAction(action, names) },
+                    onChooseLanguage = { chooseLanguage() },
+                    onChooseTheme = { chooseTheme() },
+                    onRestartWizard = { page = PAGE_DEVICE; render() },
+                    onExportProfile = { shareText("DroidDistro profile", profileExportText()) },
+                    onAbout = { showAbout() },
+                    onRefreshLogs = { loadPreferences(); render() },
+                    onShareLogs = { shareText("DroidDistro activity log", logText) },
+                    onClearLogs = { confirmClearLogs() },
+                    onSaveProfile = { name ->
+                        profileName = name.trim().ifBlank { "My Linux" }
+                        prefs.edit()
+                            .putString("profileName", profileName)
+                            .putString("distro", distro)
+                            .putString("desktop", desktop)
+                            .putString("displayMode", displayMode)
+                            .putBoolean("configured", true)
+                            .apply()
+                        page = PAGE_DASHBOARD
+                        render()
+                    },
+                    onSelectDistro = { value -> distro = value; render() },
+                    onSelectDesktop = { value -> desktop = value; render() },
+                    onSelectDisplay = { value -> displayMode = value; render() }
+                )
+            }
         }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(30))
-        }
-        scroll.addView(body)
-        outer.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(outer)
-
-        addText(body, "D R O I D D I S T R O", 13, accent, true)
-        addText(body, pageTitle(), 27, textMain, true, top = 8)
-        addText(body, "LINUX ENVIRONMENT BUILDER  •  v0.3.0", 10, textMuted, true, top = 5)
-        if (prefs.getBoolean("configured", false) && page != PAGE_WELCOME && page != PAGE_DEVICE && page != PAGE_DISTRO && page != PAGE_DESKTOP && page != PAGE_DISPLAY && page != PAGE_REVIEW) {
-            addSpacer(body, 14)
-            quickNavigation(body)
-        }
-        addSpacer(body, 20)
-
-        when (page) {
-            PAGE_WELCOME -> welcomePage(body)
-            PAGE_DEVICE -> devicePage(body)
-            PAGE_DISTRO -> distroPage(body)
-            PAGE_DESKTOP -> desktopPage(body)
-            PAGE_DISPLAY -> displayPage(body)
-            PAGE_REVIEW -> reviewPage(body)
-            PAGE_DASHBOARD -> dashboardPage(body)
-            PAGE_BOOT -> bootPage(body)
-            PAGE_LOGS -> logsPage(body)
-            PAGE_TOOLS -> toolsPage(body)
-            PAGE_SETTINGS -> settingsPage(body)
-            PAGE_PACKAGES -> packagesPage(body)
-        }
-
-        addSpacer(body, 22)
-        addText(body, "PRoot uses the Android kernel. This app creates a Linux userland; it does not replace Android or perform a native dual boot.", 11, textMuted, false)
     }
 
     private fun pageTitle(): String = when (page) {
@@ -196,7 +247,7 @@ class MainActivity : Activity() {
             infoRow(this, "Kernel", System.getProperty("os.version") ?: "Unknown")
             infoRow(this, "Battery", batterySummary())
             infoRow(this, "Screen", "${resources.displayMetrics.widthPixels} × ${resources.displayMetrics.heightPixels} px")
-            infoRow(this, "App version", "0.3.0 (3)")
+            infoRow(this, "App version", "0.4.0 (3)")
             addSpacer(this, 9)
             addText(this, "STORAGE USAGE", 10, accent, true)
             val used = (totalStorage - freeStorage).coerceAtLeast(0L)
@@ -349,7 +400,7 @@ class MainActivity : Activity() {
         card(body) {
             addText(this, "DROID DISTRO // SYSTEM CONSOLE", 11, accent, true)
             addSpacer(this, 12)
-            addText(this, logText, 12, Color.rgb(170, 238, 190), false, mono = true)
+            addText(this, logText, 12, accent, false, mono = true)
         }
         action(body, "OPEN FULL ACTIVITY LOG", true) { page = PAGE_LOGS; render() }
         addSpacer(body, 8)
@@ -360,7 +411,7 @@ class MainActivity : Activity() {
         card(body) {
             addText(this, "LATEST EVENTS", 11, accent, true)
             addSpacer(this, 10)
-            addText(this, logText.ifBlank { "No events recorded yet." }, 12, Color.rgb(170, 238, 190), false, mono = true)
+            addText(this, logText.ifBlank { "No events recorded yet." }, 12, accent, false, mono = true)
         }
         action(body, "REFRESH LOG", true) { loadPreferences(); render() }
         addSpacer(body, 8)
@@ -402,8 +453,8 @@ class MainActivity : Activity() {
         action(body, "EXPORT PROFILE SETTINGS", false) { shareText("DroidDistro profile", profileExportText()) }
         addSpacer(body, 8)
         action(body, "ABOUT DROIDDISTRO", false) {
-            AlertDialog.Builder(this).setTitle("DroidDistro 0.3.0")
-                .setMessage("A guided Android front-end for Termux + PRoot-Distro. Linux runs as a userland on the Android kernel; this is not a virtual machine, native dual boot, or a kernel replacement.\n\nBuilt for Android 10 and newer.")
+            AlertDialog.Builder(this).setTitle("DroidDistro 0.4.0")
+                .setMessage("A Material 3 Android frontend for Termux + PRoot-Distro. Linux runs as a userland on the Android kernel; this is not a virtual machine, native dual boot, or a kernel replacement.\n\nBuilt for Android 10 and newer.")
                 .setPositiveButton("OK", null).show()
         }
         addSpacer(body, 8)
@@ -536,14 +587,65 @@ class MainActivity : Activity() {
     }
 
     private fun chooseTheme() {
-        val options = arrayOf("Dark", "Light")
-        val selected = if (lightTheme) 1 else 0
+        val options = arrayOf("System default", "Light", "Dark")
+        val values = arrayOf("system", "light", "dark")
+        val selected = values.indexOf(prefs.getString("theme", "system")).coerceAtLeast(0)
         AlertDialog.Builder(this).setTitle("Appearance")
             .setSingleChoiceItems(options, selected) { dialog, which ->
-                prefs.edit().putString("theme", if (which == 1) "light" else "dark").apply()
-                applySystemBars()
-                dialog.dismiss(); render()
+                prefs.edit().putString("theme", values[which]).apply()
+                dialog.dismiss()
+                recreate()
             }.setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun themeLabel(): String = when (prefs.getString("theme", "system")) {
+        "light" -> "Light"
+        "dark" -> "Dark"
+        else -> "System default"
+    }
+
+    private fun showAbout() {
+        AlertDialog.Builder(this).setTitle("DroidDistro 0.4.0")
+            .setMessage("A Material 3 Android frontend for Termux + PRoot-Distro. Linux runs as a userland on the Android kernel; this is not a virtual machine, native dual boot, or a kernel replacement.\n\nBuilt for Android 10 and newer.")
+            .setPositiveButton("OK", null).show()
+    }
+
+    private fun confirmClearLogs() {
+        AlertDialog.Builder(this).setTitle("Clear activity log?")
+            .setMessage("This only clears the local DroidDistro log. It does not remove your Linux files.")
+            .setPositiveButton("CLEAR") { _, _ ->
+                prefs.edit().putString("logText", "DroidDistro log cleared.\\n").apply()
+                loadPreferences()
+                render()
+            }.setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun readPackageNames(raw: String): List<String>? {
+        val names = raw.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (names.isEmpty() || names.size > 20 || names.any { !it.matches(Regex("[A-Za-z0-9][A-Za-z0-9.+:_-]{0,63}")) }) {
+            toast("Enter 1–20 valid package names. Avoid command symbols.")
+            return null
+        }
+        return names
+    }
+
+    private fun handlePackageUiAction(action: String, raw: String) {
+        when (action) {
+            "install", "remove" -> {
+                val names = readPackageNames(raw) ?: return
+                val joined = names.joinToString(" ")
+                if (action == "install") {
+                    confirmDistroTask("Install packages", "Install these packages in $distro?\\n\\n$joined", packageInstallCommand(joined))
+                } else {
+                    confirmDistroTask("Remove packages", "Remove these packages from $distro? Review dependencies in the Termux session.\\n\\n$joined", packageRemoveCommand(joined))
+                }
+            }
+            "list" -> confirmDistroTask("List installed packages", "Run the package manager's installed-package listing in $distro? The output appears in Termux.", packageListCommand())
+            "disk" -> confirmDistroTask("Check disk usage", "Show filesystem usage from inside $distro?", "df -h / && du -sh / 2>/dev/null || true")
+            "update" -> confirmDistroTask("Update package lists", "Refresh the package index in $distro?", packageIndexCommand())
+            "upgrade" -> confirmDistroTask("Upgrade Linux packages", "Upgrade installed packages in $distro. This may download a large amount of data.", packageUpgradeCommand())
+            "clean" -> confirmDistroTask("Clean package cache", "Remove cached package downloads inside $distro? Installed applications and personal files are kept.", packageCleanCommand())
+        }
     }
 
     private fun languageLabel(): String = when (language) {
@@ -553,7 +655,7 @@ class MainActivity : Activity() {
     }
 
     private fun profileExportText(): String = """DroidDistro profile export
-Version: 0.3.0
+Version: 0.4.0
 Profile: $profileName
 Distro: $distro
 Desktop: $desktop
@@ -575,7 +677,7 @@ This export contains profile settings only. It is NOT a backup of the Linux file
     }
 
     private fun diagnosticsText(): String = """DroidDistro diagnostics
-Version: 0.3.0
+Version: 0.4.0
 Device: ${Build.MANUFACTURER} ${Build.MODEL}
 Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
 ABIs: ${Build.SUPPORTED_ABIS.joinToString()}
@@ -722,7 +824,7 @@ notify_app TASK_DONE ${shellQuote(title + " completed")}
         if (displayMode == DISPLAY_BUILTIN && desktop != "Terminal only") {
             AlertDialog.Builder(this)
                 .setTitle("Built-in display is not ready")
-                .setMessage("The embedded VNC viewer is not included in v0.3.0. Choose Termux:X11 for a working graphical desktop, or Terminal only for a shell session.")
+                .setMessage("The embedded VNC viewer is not included in v0.4.0. Choose Termux:X11 for a working graphical desktop, or Terminal only for a shell session.")
                 .setPositiveButton("CHOOSE DISPLAY") { _, _ -> page = PAGE_DISPLAY; render() }
                 .setNegativeButton("CANCEL", null)
                 .show()
@@ -832,7 +934,7 @@ notify_app TASK_DONE ${shellQuote(title + " completed")}
         if (displayMode == DISPLAY_BUILTIN && desktop != "Terminal only") {
             AlertDialog.Builder(this)
                 .setTitle("Built-in display is not ready")
-                .setMessage("The embedded VNC viewer is not part of v0.3.0. Choose Termux:X11 in Configure Profile to use a working graphical backend now.")
+                .setMessage("The embedded VNC viewer is not part of v0.4.0. Choose Termux:X11 in Configure Profile to use a working graphical backend now.")
                 .setPositiveButton("CONFIGURE") { _, _ -> page = PAGE_DISPLAY; render() }
                 .setNegativeButton("OK", null)
                 .show()
@@ -1195,6 +1297,65 @@ notify_app TASK_DONE ${shellQuote(title + " completed")}
             "REMOVE" -> "HAPUS"
             "RUN" -> "JALANKAN"
             "CLOSE" -> "TUTUP"
+            "Home" -> "Beranda"
+            "Tools" -> "Alat"
+            "Packages" -> "Paket"
+            "Settings" -> "Pengaturan"
+            "Linux workspace" -> "Ruang kerja Linux"
+            "Manage your Linux environment from one place." -> "Kelola lingkungan Linux dari satu tempat."
+            "Personal Linux workspace" -> "Ruang kerja Linux pribadi"
+            "Build your Android Linux environment with a guided setup." -> "Buat lingkungan Linux Android melalui panduan sederhana."
+            "System tools and diagnostics" -> "Alat sistem dan diagnostik"
+            "Package manager and maintenance" -> "Pengelola paket dan pemeliharaan"
+            "Appearance" -> "Tampilan"
+            "System default" -> "Ikuti sistem"
+            "Dynamic color" -> "Warna dinamis"
+            "Storage" -> "Penyimpanan"
+            "Available RAM" -> "RAM tersedia"
+            "Free storage" -> "Penyimpanan kosong"
+            "Linux environment" -> "Lingkungan Linux"
+            "Not installed yet" -> "Belum terpasang"
+            "Ready to use" -> "Siap digunakan"
+            "Install Linux environment" -> "Pasang lingkungan Linux"
+            "Start Linux desktop" -> "Jalankan desktop Linux"
+            "Start Linux shell" -> "Jalankan shell Linux"
+            "Repair environment" -> "Perbaiki lingkungan"
+            "Stop session" -> "Hentikan sesi"
+            "Remove environment" -> "Hapus lingkungan"
+            "Configure profile" -> "Atur profil"
+            "Device overview" -> "Ringkasan perangkat"
+            "Quick actions" -> "Aksi cepat"
+            "Recent activity" -> "Aktivitas terbaru"
+            "Selected configuration" -> "Konfigurasi terpilih"
+            "Distribution" -> "Distribusi"
+            "Desktop" -> "Desktop"
+            "Display" -> "Tampilan"
+            "Continue" -> "Lanjutkan"
+            "Back" -> "Kembali"
+            "Save profile" -> "Simpan profil"
+            "Profile name" -> "Nama profil"
+            "Choose a Linux distribution" -> "Pilih distribusi Linux"
+            "Choose a desktop environment" -> "Pilih lingkungan desktop"
+            "Choose a display backend" -> "Pilih backend tampilan"
+            "Review your setup" -> "Tinjau pengaturan"
+            "Termux connection" -> "Koneksi Termux"
+            "Setup health check" -> "Pemeriksaan kesiapan"
+            "Open Termux" -> "Buka Termux"
+            "Open Termux:X11" -> "Buka Termux:X11"
+            "Copy setup command" -> "Salin perintah pengaturan"
+            "Share diagnostics" -> "Bagikan diagnostik"
+            "Refresh log" -> "Segarkan log"
+            "Share log" -> "Bagikan log"
+            "Clear log" -> "Hapus log"
+            "Install packages" -> "Pasang paket"
+            "Remove packages" -> "Hapus paket"
+            "List installed packages" -> "Daftar paket terpasang"
+            "Check disk usage" -> "Periksa penggunaan disk"
+            "Update package lists" -> "Perbarui daftar paket"
+            "Upgrade installed packages" -> "Perbarui paket terpasang"
+            "Clean package cache" -> "Bersihkan cache paket"
+            "Terminal only" -> "Terminal saja"
+            "Built-in VNC (planned)" -> "VNC bawaan (direncanakan)"
             else -> value
         }
     }
