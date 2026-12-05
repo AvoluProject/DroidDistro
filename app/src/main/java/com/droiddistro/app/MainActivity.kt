@@ -40,6 +40,12 @@ class MainActivity : ComponentActivity() {
             "dark" -> false
             else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
         }
+    private val bg: Int get() = if (lightTheme) Color.rgb(243, 247, 250) else Color.rgb(8, 12, 18)
+    private val panel: Int get() = if (lightTheme) Color.WHITE else Color.rgb(17, 24, 34)
+    private val panelAlt: Int get() = if (lightTheme) Color.rgb(231, 238, 244) else Color.rgb(22, 32, 44)
+    private val accent: Int get() = if (lightTheme) Color.rgb(0, 137, 92) else Color.rgb(111, 240, 174)
+    private val textMain: Int get() = if (lightTheme) Color.rgb(25, 39, 52) else Color.rgb(238, 244, 248)
+    private val textMuted: Int get() = if (lightTheme) Color.rgb(92, 108, 122) else Color.rgb(151, 166, 180)
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     private var page = 0

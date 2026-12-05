@@ -22,24 +22,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -218,7 +213,7 @@ fun DroidDistroScreen(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Terminal,
+                                imageVector = Icons.Filled.Build,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(9.dp)
@@ -247,7 +242,7 @@ fun DroidDistroScreen(
                     val entries = listOf(
                         Triple(UI_PAGE_DASHBOARD, "Home", Icons.Filled.Home),
                         Triple(UI_PAGE_TOOLS, "Tools", Icons.Filled.Build),
-                        Triple(UI_PAGE_PACKAGES, "Packages", Icons.Filled.Apps),
+                        Triple(UI_PAGE_PACKAGES, "Packages", Icons.Filled.List),
                         Triple(UI_PAGE_SETTINGS, "Settings", Icons.Filled.Settings)
                     )
                     entries.forEach { entry ->
@@ -274,9 +269,9 @@ fun DroidDistroScreen(
             PageHeading(pageTitle = pageTitle, page = page, tr = tr)
             when (page) {
                 UI_PAGE_WELCOME -> WelcomePage(tr, onStartSetup, onOpenManager)
-                UI_PAGE_DEVICE -> DevicePage(totalRam, availableRam, totalStorage, freeStorage, androidVersion, architecture, kernel, battery, screen, termuxInstalled, x11Installed, tr) {
-                    onBack()
-                }.also { }
+                UI_PAGE_DEVICE -> DevicePage(totalRam, availableRam, totalStorage, freeStorage, androidVersion, architecture, kernel, battery, screen, termuxInstalled, x11Installed, tr, onBack) {
+                    onNavigate(UI_PAGE_DISTRO)
+                }
                 UI_PAGE_DISTRO -> ChoicePage(
                     title = tr("Choose a Linux distribution"),
                     subtitle = tr("Choose the Linux userland to install using PRoot-Distro."),
@@ -384,13 +379,13 @@ private fun WelcomePage(tr: (String) -> String, onStartSetup: () -> Unit, onOpen
         eyebrow = "ROOTLESS LINUX • ANDROID 10+",
         title = tr("Personal Linux workspace"),
         body = tr("A guided control center for Linux distributions, desktop sessions and packages, powered by Termux and PRoot-Distro."),
-        icon = Icons.Filled.Terminal
+        icon = Icons.Filled.Build
     )
     InfoCard {
         Text(tr("What you can do"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        FeatureLine(Icons.Filled.Computer, tr("Install Debian, Ubuntu, Alpine or Arch Linux"))
-        FeatureLine(Icons.Filled.Apps, tr("Choose XFCE, LXQt, LXDE, MATE, Openbox or terminal"))
-        FeatureLine(Icons.Filled.Storage, tr("Manage packages, maintenance and storage"))
+        FeatureLine(Icons.Filled.Phone, tr("Install Debian, Ubuntu, Alpine or Arch Linux"))
+        FeatureLine(Icons.Filled.List, tr("Choose XFCE, LXQt, LXDE, MATE, Openbox or terminal"))
+        FeatureLine(Icons.Filled.List, tr("Manage packages, maintenance and storage"))
     }
     PrimaryAction(tr("Start guided setup"), Icons.Filled.ArrowBack, onStartSetup)
     SecondaryAction(tr("Open environment manager"), onOpenManager)
@@ -400,7 +395,8 @@ private fun WelcomePage(tr: (String) -> String, onStartSetup: () -> Unit, onOpen
 private fun DevicePage(
     totalRam: Long, availableRam: Long, totalStorage: Long, freeStorage: Long,
     androidVersion: String, architecture: String, kernel: String, battery: String, screen: String,
-    termuxInstalled: Boolean, x11Installed: Boolean, tr: (String) -> String, onBack: () -> Unit
+    termuxInstalled: Boolean, x11Installed: Boolean, tr: (String) -> String,
+    onBack: () -> Unit, onContinue: () -> Unit
 ) {
     InfoCard {
         Text(tr("Device overview"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -413,8 +409,8 @@ private fun DevicePage(
         InfoRow("Termux:X11", if (x11Installed) "Detected" else "Not detected")
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricTile(tr("Total RAM"), formatBytesUi(totalRam), Icons.Filled.Memory, Modifier.weight(1f))
-        MetricTile(tr("Available RAM"), formatBytesUi(availableRam), Icons.Filled.Memory, Modifier.weight(1f))
+        MetricTile(tr("Total RAM"), formatBytesUi(totalRam), Icons.Filled.Info, Modifier.weight(1f))
+        MetricTile(tr("Available RAM"), formatBytesUi(availableRam), Icons.Filled.Info, Modifier.weight(1f))
     }
     StorageCard(totalStorage, freeStorage, tr)
     InfoCard {
@@ -426,6 +422,7 @@ private fun DevicePage(
             style = MaterialTheme.typography.bodyMedium
         )
     }
+    PrimaryAction(tr("Continue"), Icons.Filled.ArrowBack, onContinue)
     SecondaryAction(tr("Back"), onBack)
 }
 
@@ -471,7 +468,7 @@ private fun ReviewPage(
         InfoRow("Engine", "PRoot-Distro")
         InfoRow("Host", "Termux")
     }
-    PrimaryAction(tr("Save profile"), Icons.Filled.CheckCircle) { onSave(name) }
+    PrimaryAction(tr("Save profile"), Icons.Filled.Check) { onSave(name) }
     SecondaryAction(tr("Back"), onBack)
 }
 
@@ -511,14 +508,14 @@ private fun DashboardPage(
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MetricTile(tr("Available RAM"), formatBytesUi(availableRam), Icons.Filled.Memory, Modifier.weight(1f))
-        MetricTile(tr("Free storage"), formatBytesUi(freeStorage), Icons.Filled.Storage, Modifier.weight(1f))
+        MetricTile(tr("Available RAM"), formatBytesUi(availableRam), Icons.Filled.Info, Modifier.weight(1f))
+        MetricTile(tr("Free storage"), formatBytesUi(freeStorage), Icons.Filled.List, Modifier.weight(1f))
     }
     StorageCard(totalStorage, freeStorage, tr)
     if (installed) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onRepair, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) { Text(tr("Repair environment")) }
-            OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(5.dp)); Text(tr("Stop session")) }
+            OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).heightIn(min = 50.dp), shape = RoundedCornerShape(16.dp)) { Icon(Icons.Filled.Close, null); Spacer(Modifier.width(5.dp)); Text(tr("Stop session")) }
         }
         OutlinedButton(onClick = onRemove, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(8.dp)); Text(tr("Remove environment"))
@@ -526,7 +523,7 @@ private fun DashboardPage(
     }
     Text(tr("Quick actions"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        QuickTile(tr("Packages"), Icons.Filled.Apps, Modifier.weight(1f)) { onNavigate(UI_PAGE_PACKAGES) }
+        QuickTile(tr("Packages"), Icons.Filled.List, Modifier.weight(1f)) { onNavigate(UI_PAGE_PACKAGES) }
         QuickTile(tr("Tools"), Icons.Filled.Build, Modifier.weight(1f)) { onNavigate(UI_PAGE_TOOLS) }
     }
     InfoCard {
@@ -566,7 +563,7 @@ private fun ToolsPage(
         StatusRow("RUN_COMMAND permission", permissionGranted)
         StatusRow("Termux:X11", x11Installed)
     }
-    PrimaryAction(tr("Run setup health check"), Icons.Filled.CheckCircle, onHealth)
+    PrimaryAction(tr("Run setup health check"), Icons.Filled.Check, onHealth)
     SecondaryAction(tr("Check Termux connection"), onCheckTermux)
     SecondaryAction(tr("Copy Termux configuration command"), onCopyConfig)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -614,9 +611,9 @@ private fun SettingsPage(
 ) {
     InfoCard {
         Text(tr("Preferences"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        SettingRow(Icons.Filled.Language, tr("Language"), languageLabel, onLanguage)
+        SettingRow(Icons.Filled.Info, tr("Language"), languageLabel, onLanguage)
         Divider(color = MaterialTheme.colorScheme.outlineVariant)
-        SettingRow(Icons.Filled.LightMode, tr("Appearance"), themeLabel, onTheme)
+        SettingRow(Icons.Filled.Settings, tr("Appearance"), themeLabel, onTheme)
     }
     SecondaryAction(tr("Restart setup wizard"), onWizard)
     SecondaryAction(tr("Export profile settings"), onExport)
@@ -770,7 +767,7 @@ private fun InfoRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.9f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiMedium, modifier = Modifier.weight(1.1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1.1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }
 
