@@ -3,7 +3,9 @@ name: Build DroidDistro APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - "main"
+      - "droiddistro-v0.3.0-build-20261126-194021"
   pull_request:
     branches: [ "main" ]
 
@@ -42,6 +44,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DroidDistro-debug
+          name: DroidDistro-v0.4.0-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
