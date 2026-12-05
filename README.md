@@ -67,7 +67,7 @@
 - Activity Compose: 1.12.4
 - AndroidX Core KTX: 1.17.0
 - Kotlin: 2.2.20
-- Compose BOM: 2026.07.00 (Compose UI 1.11.4)
+- Compose BOM: 2026.06.01 (Compose UI 1.11.4)
 - Compose Material 3: BOM-managed
 - JDK: 17
 - Android compile SDK: 36
