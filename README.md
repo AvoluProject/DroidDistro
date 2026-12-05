@@ -6,7 +6,7 @@
 
 ### Material You interface
 - Full Jetpack Compose + Material 3 interface, replacing the old hand-built Android View UI.
-- Android 12+ dynamic color drawn from the device wallpaper.
+- Android 12+ dynamic color drawn from the device wallpaper, using the stable Compose 1.11 / Material 3 1.4 release line for AGP 8.13.2 and compile SDK 36.
 - Seeded Material 3 light/dark fallback palette on Android 10 and 11.
 - System, Light, and Dark appearance modes.
 - Redesigned onboarding, setup wizard, profile dashboard, tools, package manager, settings, and activity console.
@@ -64,8 +64,10 @@
 ## Build configuration
 
 - Android Gradle Plugin: 8.13.2
+- Activity Compose: 1.12.4
+- AndroidX Core KTX: 1.17.0
 - Kotlin: 2.2.20
-- Compose BOM: 2026.11.01
+- Compose BOM: 2026.09.00
 - Compose Material 3: BOM-managed
 - JDK: 17
 - Android compile SDK: 36

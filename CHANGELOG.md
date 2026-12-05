@@ -4,6 +4,7 @@
 
 - Rebuilt the application interface with Jetpack Compose and Material 3 components.
 - Added Android 12+ wallpaper-based dynamic color with a Material You fallback palette for Android 10–11.
+- Pinned the stable Compose 2026.09.00 BOM / Material 3 1.4.0 dependency line and compatible Activity Compose / AndroidX Core versions for the existing AGP 8.13.2 + compile SDK 36 toolchain.
 - Added a Material 3 top app bar, bottom navigation, large page headings, tonal/elevated cards, accessible touch targets, and consistent button/input shapes.
 - Reworked the welcome flow, device report, distro/desktop/display selection, profile review, dashboard, tools, package manager, settings, and activity console.
 - Added a more visual Linux profile dashboard with install state, storage usage, RAM indicators, and quick navigation.
