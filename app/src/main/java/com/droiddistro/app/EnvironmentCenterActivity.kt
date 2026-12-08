@@ -353,9 +353,9 @@ class EnvironmentCenterActivity : Activity() {
             .setMessage("Restore may replace an existing container and overwrite its files. Only restore archives you trust.")
             .setPositiveButton("RESTORE") { _, _ ->
                 val pathInTermux = when {
-                    path.startsWith("~/storage/shared/") -> DOLLAR + "HOME/storage/shared/" + path.removePrefix("~/storage/shared/")
-                    path.startsWith("/sdcard/") -> DOLLAR + "HOME/storage/shared/" + path.removePrefix("/sdcard/")
-                    else -> DOLLAR + "HOME/storage/shared/" + path.removePrefix("/storage/emulated/0/")
+                    path.startsWith("~/storage/shared/") -> TERMUX_HOME + "/storage/shared/" + path.removePrefix("~/storage/shared/")
+                    path.startsWith("/sdcard/") -> TERMUX_HOME + "/storage/shared/" + path.removePrefix("/sdcard/")
+                    else -> TERMUX_HOME + "/storage/shared/" + path.removePrefix("/storage/emulated/0/")
                 }
                 val qPath = quote(pathInTermux)
                 val cmd = """
