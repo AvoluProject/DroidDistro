@@ -93,7 +93,7 @@ class MainActivity : Activity() {
 
         addText(body, "D R O I D D I S T R O", 13, accent, true)
         addText(body, pageTitle(), 27, textMain, true, top = 8)
-        addText(body, "LINUX ENVIRONMENT BUILDER  •  v0.2.0", 10, textMuted, true, top = 5)
+        addText(body, "LINUX ENVIRONMENT BUILDER  •  v0.3.0", 10, textMuted, true, top = 5)
         addSpacer(body, 20)
 
         when (page) {
@@ -265,6 +265,10 @@ class MainActivity : Activity() {
         action(body, "BOOT CONSOLE", false) { page = PAGE_BOOT; render() }
         addSpacer(body, 8)
         action(body, "FULL ACTIVITY LOG", false) { page = PAGE_LOGS; render() }
+        addSpacer(body, 8)
+        action(body, "LINUX CONTROL CENTER", true) {
+            startActivity(Intent(this, EnvironmentCenterActivity::class.java))
+        }
         addSpacer(body, 8)
         action(body, "CONFIGURE PROFILE", false) { page = PAGE_DEVICE; render() }
         addText(body, "The app currently installs and launches real PRoot environments through Termux. Termux:X11 is an external display app; the embedded VNC screen remains a future feature.", 12, textMuted, false, top = 16)

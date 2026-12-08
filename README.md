@@ -1,64 +1,72 @@
 # DroidDistro
 
-DroidDistro is an Android 10+ front-end for creating and managing rootless Linux userlands hosted by Termux.
+DroidDistro is an Android 10+ manager for rootless Linux userlands hosted by Termux and PRoot-Distro.
 
-## Current version: 0.2.0
+## Current version: 0.3.0
 
-### Implemented
+### New in 0.3.0: Linux Control Center
+
+- **Real container inventory:** reads the installed aliases from `proot-distro list --quiet`, rather than treating the setup wizard's selected profile as the entire system.
+- **Named OCI container installation:** create additional independent PRoot-Distro environments from an OCI image reference with a custom alias.
+- **Per-container shell and diagnostics:** open a rootfs and inspect its distribution, kernel/architecture, filesystem capacity, available memory and detected package manager.
+- **Session controls:** query PRoot-Distro sessions with `proot-distro ps` and stop the selected container's sessions.
+- **Package maintenance:** update repositories, upgrade guest packages and install package lists using apt, apk, pacman, dnf or zypper.
+- **Linux command runner:** execute commands in the selected guest rootfs and collect the result in the app.
+- **Rootfs backup and restore:** use PRoot-Distro backup/restore commands when the installed CLI exposes them; backup archives are saved under `Download/DroidDistroBackups`.
+- **Image cache management:** clear PRoot-Distro's download cache without deleting installed containers.
+- **Authenticated operation events:** control-center status, inventory and output are isolated from the original installer state.
+
+### Existing features retained
 
 - Native Android setup wizard and device inspection.
-- Distribution selection: Debian, Ubuntu, Alpine Linux and Arch Linux.
-- Desktop selection: XFCE, LXQt, LXDE, MATE, Openbox or terminal-only.
-- Local profile settings and dashboard.
-- Real PRoot-Distro installation delegated to Termux through the Termux `RUN_COMMAND` API.
-- Host-side desktop package installation commands for the selected distro/desktop.
-- Termux:X11 launch path for graphical sessions (the Android X11 app must be installed separately).
-- Start shell/desktop, stop active PRoot sessions, remove environment, and receive status events back in DroidDistro.
-- Installation/event log stored locally.
+- Debian, Ubuntu, Alpine Linux and Arch Linux setup.
+- XFCE, LXQt, LXDE, MATE, Openbox or terminal-only profiles.
+- Actual PRoot-Distro installation through Termux's `RUN_COMMAND` API.
+- Termux:X11 desktop launch path.
+- Start shell/desktop, stop sessions, remove the configured environment and persistent activity log.
 - GitHub Actions debug APK build.
 
-### Not implemented yet
-
-- An embedded VNC/RFB viewer rendered inside DroidDistro. Select Termux:X11 for a working graphical display in this version.
-- Multiple independent profiles / multiple installed distro instances.
-- Backup and restore UI.
-- Live stdout streaming from every Termux command. Status updates are sent to the app; full command output remains visible in the Termux session.
-- Native Android boot or kernel replacement. PRoot runs a Linux userland on the Android kernel; this is not dual boot or a virtual machine.
-
-## Requirements on the Android device
+## Requirements
 
 1. Android 10 or newer.
 2. Termux installed and opened once. Use a current Termux build from an official source.
-3. In Termux, enable external app commands by adding this line to `~/.termux/termux.properties`:
+3. Enable external app commands in Termux by adding this line to `~/.termux/termux.properties`:
 
    ```properties
    allow-external-apps = true
    ```
 
    Then run `termux-reload-settings`.
-4. In Android Settings, open **DroidDistro > App info > Permissions > Additional permissions** and grant **Run commands in Termux environment** (label may vary by Android/Termux version).
-5. For graphical desktop sessions, install the Termux:X11 Android APK. DroidDistro installs the Termux companion package from the X11 repository during setup.
+4. Grant DroidDistro **Run commands in Termux environment** in Android Settings > Apps > DroidDistro > Permissions > Additional permissions (wording may vary).
+5. For graphical desktops, install the Termux:X11 Android APK. DroidDistro installs the Termux-side companion package during desktop setup.
 
-The Termux RUN_COMMAND API is documented at:
-https://github.com/termux/termux-app/wiki/RUN_COMMAND-Intent
+## Linux Control Center
 
-Termux:X11 setup and PRoot notes:
-https://github.com/termux/termux-x11
+Open **Environment Manager > Linux Control Center**. The app queries PRoot-Distro for its real installed container list. Select a rootfs before running its maintenance operations.
 
-PRoot-Distro documentation:
-https://github.com/termux/proot-distro
+To add another environment, enter a valid alias and OCI image reference, such as `debian-lab` and `debian:stable`. Large images and desktop environments can use significant mobile data and storage.
 
-## Install flow
+### Backup and restore
 
-1. Open DroidDistro and complete the wizard.
-2. Choose Debian or Ubuntu + XFCE for a conservative first graphical profile.
-3. Choose Termux:X11 as display backend.
-4. Open **Check Termux connection** and complete the permission/property setup above.
-5. Press **Install Linux environment**. Termux opens a session and performs the installation. Keep Termux open until it completes.
-6. Install/open the Termux:X11 Android app if it is not already installed.
-7. Return to DroidDistro and press **Power on Linux desktop**.
+- Run `termux-setup-storage` inside Termux before creating a backup.
+- Backups are written to `/sdcard/Download/DroidDistroBackups`.
+- Availability depends on the PRoot-Distro version installed in Termux. The app checks the runtime CLI before invoking backup or restore and reports when the command is unavailable.
+- Restoring an archive may replace a container with the same alias. Keep a separate copy of important files before restoring.
+- Removing a container permanently deletes its root filesystem.
 
-The initial download and desktop package installation can be large. Use a stable connection and ensure adequate free storage and battery.
+### Package management and command execution
+
+Package maintenance runs inside the selected guest rootfs. Custom commands also run inside that guest, not in Android's host shell. Avoid commands you do not understand, especially commands that remove files or alter system configuration.
+
+## Display support
+
+Termux:X11 is the supported graphical display backend. An embedded VNC/RFB viewer is **not** included in this release. The Android Termux:X11 app must be installed separately.
+
+## Architecture and limitations
+
+PRoot provides a Linux userland while Android continues to run its existing kernel. DroidDistro does not replace Android, install a new kernel or provide a virtual machine.
+
+The Termux `RUN_COMMAND` API starts jobs in Termux. DroidDistro receives authenticated state and result broadcasts; this release displays the latest command result rather than streaming every stdout line live.
 
 ## Build configuration
 
@@ -70,4 +78,4 @@ The initial download and desktop package installation can be large. Use a stable
 - Android minimum SDK: 29 (Android 10)
 - Package: `com.droiddistro.app`
 
-GitHub Actions builds a debug APK on pushes to `main` and on manual workflow dispatch. Download the `DroidDistro-debug` artifact from the workflow run.
+GitHub Actions builds a debug APK on pushes to `main`, pull requests targeting `main`, and manual workflow dispatch. Download the `DroidDistro-debug` artifact from the workflow run.
